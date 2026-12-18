@@ -1,5 +1,5 @@
 {
-    "name": "netgen/layouts-ibexa",
+    "name": "se7enxweb/layouts-ibexa",
     "description": "Netgen Layouts & Ibexa CMS integration",
     "license": "GPL-2.0-only",
     "type": "symfony-bundle",
@@ -12,10 +12,10 @@
     "require": {
         "php": "^8.4",
         "netgen/layouts-core": "~2.0.0",
-        "netgen/content-browser-ibexa": "^2.0",
-        "ibexa/core": "^5.0",
-        "ibexa/admin-ui": "^5.0",
-        "ibexa/http-cache": "^5.0"
+        "se7enxweb/content-browser-ibexa": "dev-ibexa6",
+        "ibexa/core": "~6.0.x-dev",
+        "ibexa/admin-ui": "~6.0.x-dev",
+        "ibexa/http-cache": "~6.0.x-dev"
     },
     "require-dev": {
         "netgen/layouts-standard": "~2.0.0",
@@ -26,7 +26,7 @@
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpstan/phpstan-phpunit": "^2.0",
         "matthiasnoback/symfony-dependency-injection-test": "^6.3",
-        "netgen/tagsbundle": "^6.0"
+        "se7enxweb/tagsbundle": "dev-ibexa6"
     },
     "config": {
         "allow-plugins": {
@@ -58,9 +58,7 @@
     },
     "minimum-stability": "dev",
     "prefer-stable": true,
-    "extra": {
-        "branch-alias": {
-            "dev-master": "2.0.x-dev"
-        }
+    "replace": {
+        "netgen/layouts-ibexa": "*"
     }
 }
