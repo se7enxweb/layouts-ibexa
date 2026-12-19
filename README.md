@@ -1,4 +1,4 @@
-# Netgen Layouts & Ibexa CMS integration
+# Exponential Platform Layouts & Ibexa CMS integration
 
 ## Installation instructions
 

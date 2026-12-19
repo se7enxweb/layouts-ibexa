@@ -1,6 +1,6 @@
 {
     "name": "netgen/layouts-ibexa",
-    "description": "Netgen Layouts & Ibexa CMS integration",
+    "description": "Exponential Platform Layouts & Ibexa CMS integration",
     "license": "GPL-2.0-only",
     "type": "symfony-bundle",
     "authors": [
@@ -35,7 +35,7 @@
         "allow-plugins": false
     },
     "suggest": {
-        "netgen/layouts-ibexa-site-api": "Integrate Netgen Layouts with Ibexa CMS Site API to boost your site-building productivity with Ibexa CMS"
+        "netgen/layouts-ibexa-site-api": "Integrate Exponential Platform Layouts with Ibexa CMS Site API to boost your site-building productivity with Ibexa CMS"
     },
     "scripts": {
         "pre-command-run": "@putenv SYMFONY_DEPRECATIONS_HELPER=max[self]=0&quiet[]=indirect&quiet[]=other",
