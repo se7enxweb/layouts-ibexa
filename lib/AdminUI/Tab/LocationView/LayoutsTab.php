@@ -26,7 +26,7 @@ final class LayoutsTab implements TabInterface, ConditionalTabInterface
 
     public function getName(): string
     {
-        return 'Netgen Layouts';
+        return 'Exponential Platform Layouts';
     }
 
     public function evaluate(array $parameters): bool
@@ -34,7 +34,7 @@ final class LayoutsTab implements TabInterface, ConditionalTabInterface
         try {
             return $this->permissionService->hasAccess('nglayouts', 'editor') !== false;
         } catch (InvalidArgumentException) {
-            // If nglayouts/editor permission does not exist (e.g. when using Netgen Layouts Enterprise)
+            // If nglayouts/editor permission does not exist (e.g. when using Exponential Platform Layouts Enterprise)
             return $this->authorizationChecker->isGranted('nglayouts:ui:access');
         }
     }

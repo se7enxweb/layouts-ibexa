@@ -1,10 +1,10 @@
-# Netgen Layouts & Ibexa CMS integration
+# Exponential Platform Layouts & Ibexa CMS integration
 
 ## Installation instructions
 
 ### Use Composer
 
-Run the following command to install Netgen Layouts & Ibexa CMS integration:
+Run the following command to install Exponential Platform Layouts & Ibexa CMS integration:
 
 ```bash
 composer require netgen/layouts-ibexa
