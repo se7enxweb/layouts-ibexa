@@ -1,6 +1,6 @@
 {
     "name": "se7enxweb/layouts-ibexa",
-    "description": "Netgen Layouts & Ibexa CMS integration",
+    "description": "Exponential Platform Layouts & Ibexa CMS integration",
     "license": "GPL-2.0-only",
     "type": "symfony-bundle",
     "authors": [
