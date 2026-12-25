@@ -32,7 +32,7 @@ final class LayoutsTab extends AbstractEventDispatchingTab implements Conditiona
 
     public function getName(): string
     {
-        return 'Netgen Layouts';
+        return 'Exponential Platform Layouts';
     }
 
     /**
@@ -43,7 +43,7 @@ final class LayoutsTab extends AbstractEventDispatchingTab implements Conditiona
         try {
             return $this->permissionService->hasAccess('nglayouts', 'editor') !== false;
         } catch (InvalidArgumentException) {
-            // If nglayouts/editor permission does not exist (e.g. when using Netgen Layouts Enterprise)
+            // If nglayouts/editor permission does not exist (e.g. when using Exponential Platform Layouts Enterprise)
             return $this->authorizationChecker->isGranted('nglayouts:ui:access');
         }
     }
