@@ -48,7 +48,7 @@ final class ComponentFilterType extends AbstractType
                 'label' => 'components.filter_form.content_type.label',
                 'choices' => (function () use ($parentLocationsConfig): Generator {
                     foreach (array_keys($parentLocationsConfig) as $contentTypeIdentifier) {
-                        $contentType = $this->contentTypeService->loadContentTypeByIdentifier($contentTypeIdentifier);
+                        $contentType = $this->contentTypeService->loadContentTypeByIdentifier((string) $contentTypeIdentifier);
 
                         yield $contentType->getName() => $contentType->identifier;
                     }
