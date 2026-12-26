@@ -21,8 +21,10 @@ final class ValidatorFactory implements ConstraintValidatorFactoryInterface
      */
     private array $validators;
 
-    public function __construct(private TestCase $testCase, private BaseValidatorFactory $baseValidatorFactory)
-    {
+    public function __construct(
+        private TestCase $testCase,
+        private BaseValidatorFactory $baseValidatorFactory,
+    ) {
         $this->validators = [
             'nglayouts_ibexa_site_access' => new SiteAccessValidator(['eng', 'cro']),
             'nglayouts_ibexa_site_access_group' => new SiteAccessGroupValidator(
