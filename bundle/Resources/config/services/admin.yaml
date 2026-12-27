@@ -80,7 +80,7 @@ services:
         class: Netgen\Layouts\Ibexa\AdminUI\ComponentLayoutsLoader
         arguments:
             - "@netgen_layouts.api.service.layout"
-            - "@database_connection"
+            - "@netgen_layouts.ibexa.persistence.layout_usage_loader"
 
     netgen_layouts.ibexa.event_listener.admin.main_menu_builder:
         class: Netgen\Bundle\LayoutsIbexaBundle\EventListener\Admin\MainMenuBuilderListener
@@ -116,7 +116,7 @@ services:
         class: Netgen\Layouts\Ibexa\AdminUI\RelatedLayoutsLoader
         arguments:
             - "@netgen_layouts.api.service.layout"
-            - "@database_connection"
+            - "@netgen_layouts.ibexa.persistence.layout_usage_loader"
 
     netgen_layouts.ibexa.admin.tab.location_view.layouts:
         class: Netgen\Layouts\Ibexa\AdminUI\Tab\LocationView\LayoutsTab

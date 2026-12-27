@@ -5,5 +5,5 @@
 Run the following command to install Exponential Platform Layouts & Ibexa CMS integration:
 
 ```
-composer require netgen/layouts-ibexa
+composer require se7enxweb/layouts-ibexa
 ```

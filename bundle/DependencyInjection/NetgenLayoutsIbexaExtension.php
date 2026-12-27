@@ -66,7 +66,7 @@ final class NetgenLayoutsIbexaExtension extends Extension implements PrependExte
     {
         $container->setParameter(
             'netgen_layouts_ibexa.asset_version',
-            PrettyVersions::getVersion('netgen/layouts-ibexa')->getShortReference(),
+            PrettyVersions::getVersion('se7enxweb/layouts-ibexa')->getShortReference(),
         );
 
         $prependConfigs = [
