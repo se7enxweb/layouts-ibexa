@@ -9,7 +9,7 @@ on:
 
 jobs:
   tests:
-    name: ${{ matrix.php }} / ${{ matrix.symfony }}
+    name: ${{ matrix.php }} / ${{ matrix.symfony }} / ${{ matrix.db }}
     runs-on: ubuntu-latest
 
     strategy:
@@ -17,11 +17,37 @@ jobs:
       matrix:
         php: ['8.4']
         symfony: ['~5.4.0']
+        db: ['sqlite', 'mysql', 'postgres']
         deps: ['normal']
         include:
           - php: '8.4'
             symfony: '~5.4.0'
+            db: 'sqlite'
             deps: 'low'
+
+    services:
+      mysql:
+        image: 'mysql:latest'
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: yes
+          MYSQL_DATABASE: testdb
+        ports:
+          - '3306:3306'
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+          --tmpfs /var/lib/mysql
+
+      postgres:
+        image: 'postgres:latest'
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: testdb
+        ports:
+          - '5432:5432'
 
     steps:
       - uses: actions/checkout@v3
@@ -32,6 +58,12 @@ jobs:
 
       - run: composer --version
       - run: composer validate --strict
+
+      - run: echo "DATABASE=mysql://root@127.0.0.1/testdb" >> $GITHUB_ENV
+        if: ${{ matrix.db == 'mysql' }}
+
+      - run: echo "DATABASE=pgsql://postgres:postgres@127.0.0.1/testdb" >> $GITHUB_ENV
+        if: ${{ matrix.db == 'postgres' }}
 
       # Install Flex as a global dependency to enable usage of extra.symfony.require
       # while keeping Flex recipes from applying

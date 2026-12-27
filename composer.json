@@ -1,5 +1,5 @@
 {
-    "name": "netgen/layouts-ibexa",
+    "name": "se7enxweb/layouts-ibexa",
     "description": "Exponential Platform Layouts & Ibexa CMS integration",
     "license": "GPL-2.0-only",
     "type": "symfony-bundle",
@@ -11,7 +11,7 @@
     ],
     "require": {
         "php": "^8.1",
-        "netgen/layouts-core": "~1.4.9",
+        "se7enxweb/layouts-core": "~1.4.16",
         "netgen/content-browser-ibexa": "^1.4",
         "ibexa/core": "^4.4",
         "ibexa/admin-ui": "^4.4",
@@ -30,6 +30,9 @@
         "matthiasnoback/symfony-dependency-injection-test": "^5.0",
         "matthiasnoback/symfony-config-test": "^5.0",
         "netgen/tagsbundle": "^5.0"
+    },
+    "replace": {
+        "netgen/layouts-ibexa": "self.version"
     },
     "config": {
         "allow-plugins": false
@@ -52,7 +55,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Netgen\\Layouts\\Tests\\": "vendor/netgen/layouts-core/tests/lib/",
+            "Netgen\\Layouts\\Tests\\": "vendor/se7enxweb/layouts-core/tests/lib/",
             "Netgen\\Layouts\\Ibexa\\Tests\\": "tests/lib/",
             "Netgen\\Bundle\\LayoutsIbexaBundle\\Tests\\": "tests/bundle/"
         }
