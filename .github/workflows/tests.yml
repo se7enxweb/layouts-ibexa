@@ -9,7 +9,7 @@ on:
 
 jobs:
   tests:
-    name: ${{ matrix.php }} / ${{ matrix.symfony }}${{ matrix.deps == 'lowest' && ' / lowest' || '' }}
+    name: ${{ matrix.php }} / ${{ matrix.symfony }} / ${{ matrix.db }}${{ matrix.deps == 'lowest' && ' / lowest' || '' }}
     runs-on: ubuntu-latest
 
     strategy:
@@ -17,11 +17,37 @@ jobs:
       matrix:
         php: ['8.5']
         symfony: ['~8.2.0']
+        db: ['sqlite', 'mysql', 'postgres']
         deps: ['highest']
         include:
           - php: '8.5'
             symfony: '~8.2.0'
+            db: 'sqlite'
             deps: 'lowest'
+
+    services:
+      mysql:
+        image: 'mysql:latest'
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: yes
+          MYSQL_DATABASE: testdb
+        ports:
+          - '3306:3306'
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+          --tmpfs /var/lib/mysql
+
+      postgres:
+        image: 'postgres:latest'
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: testdb
+        ports:
+          - '5432:5432'
 
     steps:
       - uses: actions/checkout@v6
@@ -33,12 +59,23 @@ jobs:
       - run: composer --version
       - run: composer validate --strict
 
+      - run: echo "DATABASE=mysql://root@127.0.0.1/testdb" >> $GITHUB_ENV
+        if: ${{ matrix.db == 'mysql' }}
+
+      - run: echo "DATABASE=pgsql://postgres:postgres@127.0.0.1/testdb" >> $GITHUB_ENV
+        if: ${{ matrix.db == 'postgres' }}
+
       # Install Flex as a global dependency to enable usage of extra.symfony.require
       # while keeping Flex recipes from applying
       - run: composer global config --no-plugins allow-plugins.symfony/flex true
       - run: composer global require --no-scripts symfony/flex
 
       - run: composer config extra.symfony.require ${{ matrix.symfony }}
+
+      # The storage of Exponential is not in a release of the core yet
+      # To be removed as soon as there is one
+      - run: composer config repositories.layouts-core vcs https://github.com/se7enxweb/layouts-core
+      - run: composer require --no-update "se7enxweb/layouts-core:dev-line6/exponential-layouts-way-back as 2.0.1"
 
       - uses: ramsey/composer-install@v3
         with:

@@ -4,16 +4,35 @@ declare(strict_types=1);
 
 namespace Netgen\Layouts\Ibexa\Search\Persistence\CriterionHandler;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Types\Types;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
+use Ibexa\Core\Persistence\Doctrine\JoinedTablesTracker;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
+use Netgen\Layouts\Ibexa\Persistence\LayoutUsageLoader;
 use Netgen\Layouts\Ibexa\Search\Contracts\Criterion;
 use Netgen\Layouts\Persistence\Values\Status;
 
+use function array_column;
+use function array_map;
+use function array_unique;
+use function array_values;
+use function count;
+use function strval;
+
 final class IsComponentUsed extends CriterionHandler
 {
+    public function __construct(
+        Connection $connection,
+        JoinedTablesTracker $joinedTablesTracker,
+        private LayoutUsageLoader $layoutUsageLoader,
+    ) {
+        parent::__construct($connection, $joinedTablesTracker);
+    }
+
     public function accept(CriterionInterface $criterion): bool
     {
         return $criterion instanceof Criterion\IsComponentUsed;
@@ -28,6 +47,14 @@ final class IsComponentUsed extends CriterionHandler
         CriterionInterface $criterion,
         array $languageSettings,
     ): string {
+        /** @var \Netgen\Layouts\Ibexa\Search\Contracts\Criterion\IsComponentUsed $criterion */
+        $isUsed = (bool) ($criterion->value[0] ?? true);
+
+        // The functions used to read the parameters in the query exist only in MySQL and MariaDB
+        if (!$this->connection->getDatabasePlatform() instanceof AbstractMySQLPlatform || !$this->layoutUsageLoader->hasPlatformLayouts()) {
+            return $this->matchContentIds($queryBuilder, $isUsed);
+        }
+
         $subSelect = $this->connection->createQueryBuilder();
         $subSelect
             ->select('DISTINCT JSON_UNQUOTE(JSON_EXTRACT(parameters, "$.content"))')
@@ -53,8 +80,7 @@ final class IsComponentUsed extends CriterionHandler
             ->setParameter('nglayouts_status', Status::Published->value, Types::INTEGER)
             ->setParameter('nglayouts_definition_identifier', 'ibexa_component_%', Types::STRING);
 
-        /** @var \Netgen\Layouts\Ibexa\Search\Contracts\Criterion\IsComponentUsed $criterion */
-        if ((bool) ($criterion->value[0] ?? true)) {
+        if ($isUsed) {
             return $queryBuilder->expr()->in(
                 'c.id',
                 $subSelect->getSQL(),
@@ -65,5 +91,21 @@ final class IsComponentUsed extends CriterionHandler
             'c.id',
             $subSelect->getSQL(),
         );
+    }
+
+    /**
+     * Matches the components found by reading all component blocks.
+     */
+    private function matchContentIds(QueryBuilder $queryBuilder, bool $isUsed): string
+    {
+        $contentIds = array_values(array_unique(array_column($this->layoutUsageLoader->loadComponentBlocks(), 'content_id')));
+
+        if (count($contentIds) === 0) {
+            return $isUsed ? '1 = 0' : '1 = 1';
+        }
+
+        return $isUsed ?
+            $queryBuilder->expr()->in('c.id', array_map(strval(...), $contentIds)) :
+            $queryBuilder->expr()->notIn('c.id', array_map(strval(...), $contentIds));
     }
 }
