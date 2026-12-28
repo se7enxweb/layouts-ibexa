@@ -7,12 +7,12 @@ namespace Netgen\Layouts\Ibexa\Persistence;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Types\Types;
 use JsonException;
-use Netgen\Layouts\Persistence\Values\Status;
 use Netgen\Layouts\Persistence\Exponential\Gateway;
 use Netgen\Layouts\Persistence\Handler\BlockHandlerInterface;
 use Netgen\Layouts\Persistence\Handler\CollectionHandlerInterface;
 use Netgen\Layouts\Persistence\Handler\LayoutHandlerInterface;
 use Netgen\Layouts\Persistence\Storage\StorageSelector;
+use Netgen\Layouts\Persistence\Values\Status;
 
 use function array_column;
 use function in_array;
