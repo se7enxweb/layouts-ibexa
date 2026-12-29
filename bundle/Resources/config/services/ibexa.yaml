@@ -1,7 +1,19 @@
 services:
+    netgen_layouts.ibexa.persistence.layout_usage_loader:
+        class: Netgen\Layouts\Ibexa\Persistence\LayoutUsageLoader
+        arguments:
+            - "@database_connection"
+            - "@netgen_layouts.persistence.storage_selector"
+            - "@netgen_layouts.persistence.exponential.gateway"
+            - "@netgen_layouts.persistence.layout.handler"
+            - "@netgen_layouts.persistence.block.handler"
+            - "@netgen_layouts.persistence.collection.handler"
+
     netgen_layouts.ibexa.search.persistence.criterion_handler.is_component_used:
         parent: Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler
         class: Netgen\Layouts\Ibexa\Search\Persistence\CriterionHandler\IsComponentUsed
+        arguments:
+            $layoutUsageLoader: "@netgen_layouts.ibexa.persistence.layout_usage_loader"
         tags:
             - { name: ibexa.search.legacy.gateway.criterion_handler.content }
             - { name: ibexa.search.legacy.gateway.criterion_handler.location }
