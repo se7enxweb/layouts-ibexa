@@ -72,11 +72,6 @@ jobs:
 
       - run: composer config extra.symfony.require ${{ matrix.symfony }}
 
-      # The storage of Exponential is not in a release of the core yet
-      # To be removed as soon as there is one
-      - run: composer config repositories.layouts-core vcs https://github.com/se7enxweb/layouts-core
-      - run: composer require --no-update "se7enxweb/layouts-core:dev-line6/exponential-layouts-way-back as 2.0.1"
-
       - uses: ramsey/composer-install@v3
         with:
           dependency-versions: ${{ matrix.deps }}
