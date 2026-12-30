@@ -195,7 +195,7 @@ $operations = [
             expLayoutsBlockParameter::set($blockId, $name, $values[$name] ?? '');
         }
 
-        return $names;
+        return ['parameters' => $names];
     },
 
     'publishLayout' => static function (int $id) use ($fetchLayout): int {

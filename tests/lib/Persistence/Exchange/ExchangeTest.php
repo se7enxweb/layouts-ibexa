@@ -247,7 +247,8 @@ final class ExchangeTest extends TestCase
         $draft = $this->createLayout('Component edited in turn', false);
         $block = $this->createBlock($draft, 'ibexa_component_hero', 'hero_style_2', 'Hero', ['content' => 1, 'content_type_identifier' => 'ng_component_hero']);
 
-        self::assertSame(['content'], $this->exponential->runForArray('editBlock', $block->id, 'hero_style_3', ['content' => '4']));
+        $edited = $this->exponential->runForArray('editBlock', $block->id, 'hero_style_3', ['content' => '4']);
+        self::assertSame(['parameters' => ['content']], $edited);
         self::assertSame($draft->id, $this->exponential->runForId('publishLayout', $draft->id));
 
         $this->startPlatform();
