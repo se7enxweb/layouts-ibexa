@@ -1,0 +1,86 @@
+name: MongoDB
+
+on:
+  push:
+    branches:
+      - 'ibexa6'
+  pull_request: ~
+  workflow_dispatch: ~
+
+concurrency:
+  group: mongodb-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: MongoDB ${{ matrix.mongodb }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lowest version which is tested, and the present one
+        mongodb: ['5.0', '8.0']
+
+    env:
+      MONGODB_URL: mongodb://127.0.0.1:27017/testdb
+      # Until these are released
+      CORE_VERSION: dev-services-on-mongodb as 6.0.x-dev
+      LAYOUTS_CORE_VERSION: dev-mongodb-row-storage as 2.0.x-dev
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Start a replica set with one member
+        run: |
+          shell='$(command -v mongosh || command -v mongo) --quiet --eval'
+          docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
+          for try in $(seq 1 60); do
+              docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
+              sleep 1
+          done
+          docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
+          for try in $(seq 1 60); do
+              [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
+              sleep 1
+          done
+          echo "::error::The replica set has no primary"
+          exit 1
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mongodb, pdo_sqlite
+          coverage: none
+
+      - run: composer global config --no-plugins allow-plugins.symfony/flex true
+      - run: composer global require --no-scripts symfony/flex
+      - run: composer config extra.symfony.require ~8.2.0
+
+      - run: composer config repositories.core vcs https://github.com/se7enxweb/core
+      - run: composer config repositories.layouts-core vcs https://github.com/se7enxweb/layouts-core
+      - run: >-
+          composer require --no-update
+          "se7enxweb/exponential-platform-dxp-core:${CORE_VERSION}"
+          "se7enxweb/layouts-core:${LAYOUTS_CORE_VERSION}"
+        env:
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: '--prefer-dist'
+          ignore-cache: 'yes'
+        env:
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+
+      - run: vendor/bin/phpstan analyse -c phpstan.mongodb.neon --ansi
+
+      - run: vendor/bin/phpunit --fail-on-skipped tests/lib/Persistence/MongoDb
+
+      # Each operation is done on SQLite and on MongoDB, and the answers and the stored rows are compared
+      - name: Compare SQL and MongoDB with the tests of Exponential Platform Layouts
+        if: ${{ !cancelled() }}
+        env:
+          EXPONENTIAL_ROW_STORAGE: Netgen\Layouts\Ibexa\Tests\Persistence\MongoDb\ComparingRowStorage
+        run: vendor/bin/phpunit --fail-on-skipped vendor/se7enxweb/layouts-core/tests/lib/Persistence/Exponential

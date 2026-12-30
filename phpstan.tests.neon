@@ -3,3 +3,7 @@ parameters:
 
     paths:
         - tests
+
+    # Analysed with phpstan.mongodb.neon
+    excludePaths:
+        - tests/lib/Persistence/MongoDb

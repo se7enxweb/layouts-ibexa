@@ -1,0 +1,29 @@
+# Loaded only if the content kernel can work with MongoDB. The services are used when the address of the database is one
+# of MongoDB, and nothing here is created on an SQL database.
+services:
+    netgen_layouts.ibexa.persistence.mongodb.collections:
+        class: Netgen\Layouts\Ibexa\Persistence\MongoDb\Collections
+        tags:
+            - { name: ibexa.mongodb.collections }
+
+    netgen_layouts.ibexa.persistence.mongodb.row_storage:
+        class: Netgen\Layouts\Ibexa\Persistence\MongoDb\RowStorage
+        arguments:
+            - '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage'
+            - '@Ibexa\DoctrineSchema\MongoDb\CollectionDefinitions'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: netgen_layouts.persistence.exponential.row_storage }
+
+    netgen_layouts.ibexa.persistence.mongodb.transaction_handler:
+        class: Netgen\Layouts\Ibexa\Persistence\MongoDb\TransactionHandler
+        arguments:
+            - '@Ibexa\DoctrineSchema\MongoDb\Connection'
+        tags:
+            - { name: ibexa.mongodb.replaces, service: netgen_layouts.persistence.doctrine.transaction_handler }
+
+    netgen_layouts.ibexa.persistence.mongodb.is_component_used:
+        class: Netgen\Layouts\Ibexa\Persistence\MongoDb\IsComponentUsedHandler
+        arguments:
+            - '@netgen_layouts.ibexa.persistence.layout_usage_loader'
+        tags:
+            - { name: ibexa.mongodb.search.criterion_handler }

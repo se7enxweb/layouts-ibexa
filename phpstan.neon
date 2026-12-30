@@ -4,3 +4,7 @@ parameters:
     paths:
         - lib
         - bundle
+
+    # Analysed with phpstan.mongodb.neon
+    excludePaths:
+        - lib/Persistence/MongoDb
