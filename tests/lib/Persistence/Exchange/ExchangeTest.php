@@ -261,7 +261,7 @@ final class ExchangeTest extends TestCase
 
         $path = 'exchange/' . bin2hex(random_bytes(6));
         $draft = $handler->createRule(
-            RuleCreateStruct::fromArray(['uuid' => null, 'layoutId' => $rule->layoutUuid, 'priority' => 7, 'isEnabled' => true, 'description' => '', 'status' => Status::Draft]),
+            RuleCreateStruct::fromArray(['uuid' => null, 'layoutId' => $rule->layoutUuid, 'priority' => $rule->priority + 1, 'isEnabled' => true, 'description' => '', 'status' => Status::Draft]),
             $rootGroup,
         );
         $handler->addTarget($draft, TargetCreateStruct::fromArray(['type' => 'ibexa_semantic_path_info', 'value' => '/' . $path]));
