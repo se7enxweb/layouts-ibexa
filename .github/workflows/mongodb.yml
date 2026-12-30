@@ -15,7 +15,7 @@ env:
   # Until these are released
   CORE_VERSION: dev-services-on-mongodb as 6.0.x-dev
   DOCTRINE_SCHEMA_VERSION: 6.x-dev
-  LAYOUTS_CORE_VERSION: dev-master as 2.0.x-dev
+  LAYOUTS_CORE_VERSION: dev-names-with-declared-columns as 2.0.x-dev
 
 jobs:
   tests:
