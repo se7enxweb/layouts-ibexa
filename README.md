@@ -48,3 +48,9 @@ are not moved to MongoDB.
 
 If two editors change the same layout at the same moment, the second one waits for the first one where MongoDB allows it.
 Otherwise it gets a message that nothing was saved, and can try again.
+
+## Copyright
+
+Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+
+The copyright notices of the original authors stay valid.
