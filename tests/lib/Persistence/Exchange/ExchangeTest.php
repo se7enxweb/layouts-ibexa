@@ -129,10 +129,10 @@ final class ExchangeTest extends TestCase
         self::assertSame([], $this->createBlockHandler()->loadChildBlocks($container, 'right'));
 
         $collectionHandler = $this->createCollectionHandler();
-        $picked = $collectionHandler->loadCollections($this->loadBlock($created['blocks']['Picked'], Status::Published))[0];
+        $picked = $collectionHandler->loadCollections($this->loadBlock($created['blocks']['Picked'], Status::Published))['default'];
         self::assertSame(self::LOCATION_IDS, array_map(static fn (Item $item): int => (int) $item->value, array_values($collectionHandler->loadCollectionItems($picked))));
 
-        $found = $collectionHandler->loadCollections($this->loadBlock($created['blocks']['Found'], Status::Published))[0];
+        $found = $collectionHandler->loadCollections($this->loadBlock($created['blocks']['Found'], Status::Published))['default'];
         self::assertSame([1, 5], [$found->offset, $found->limit]);
         $query = $collectionHandler->loadCollectionQuery($found);
         self::assertSame('ibexa_content_search', $query->type);

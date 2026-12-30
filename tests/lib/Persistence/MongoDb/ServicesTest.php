@@ -24,6 +24,7 @@ use Symfony\Component\DependencyInjection\Compiler\ResolveTaggedIteratorArgument
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 
+use function class_exists;
 use function dirname;
 
 /**
@@ -40,6 +41,10 @@ final class ServicesTest extends TestCase
     #[DataProvider('provideTheAddressDecidesCases')]
     public function testTheAddressDecides(?string $address, string $rowStorage, string $transactionHandler): void
     {
+        if (!class_exists(ServiceSwitch::class)) {
+            self::markTestSkipped('This version of the content kernel cannot use MongoDB');
+        }
+
         $container = new ContainerBuilder();
         $this->load($container, dirname($this->getFileName(ServiceSwitch::class), 4) . '/Resources/settings/storage_engines/legacy/mongodb.yml');
         $this->load($container, dirname($this->getFileName(NetgenLayoutsBundle::class)) . '/Resources/config/services/api.yaml');
