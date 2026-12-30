@@ -42,7 +42,7 @@ $createBlocks = static function (array $blocks, expLayoutsZone $zone, int $paren
 
         foreach ($values['translations'] ?? [] as $language => $parameters) {
             foreach ($parameters as $name => $value) {
-                expLayoutsBlockParameterTranslation::set($blockId, $name, $language, $value, md5($values['parameters'][$name]));
+                expLayoutsBlockParameterTranslation::set($blockId, $name, $language, $value, \md5($values['parameters'][$name]));
             }
         }
 
@@ -59,7 +59,7 @@ $createBlocks = static function (array $blocks, expLayoutsZone $zone, int $paren
 
             if (isset($values['collection']['query'])) {
                 [$type, $parameters] = $values['collection']['query'];
-                expLayoutsCollectionQuery::set($collectionId, $type, json_encode($parameters, JSON_THROW_ON_ERROR));
+                expLayoutsCollectionQuery::set($collectionId, $type, \json_encode($parameters, \JSON_THROW_ON_ERROR));
             }
         }
 
@@ -84,12 +84,12 @@ $readCollection = static function (int $blockId): ?array {
         'type' => $collection->attribute('collection_type'),
         'offset' => (int) $collection->attribute('offset_value'),
         'limit' => (int) $collection->attribute('limit_value'),
-        'items' => array_map(
+        'items' => \array_map(
             static fn (expLayoutsCollectionItem $item): int => (int) $item->attribute('value_id'),
             expLayoutsCollectionItem::fetchByCollection($collectionId),
         ),
         'query' => $query instanceof expLayoutsCollectionQuery ?
-            [$query->attribute('query_type'), json_decode($query->attribute('parameters'), true, 512, JSON_THROW_ON_ERROR)] :
+            [$query->attribute('query_type'), \json_decode($query->attribute('parameters'), true, 512, \JSON_THROW_ON_ERROR)] :
             null,
     ];
 };
@@ -118,7 +118,7 @@ $readBlocks = static function (array $blocks) use (&$readBlocks, $readCollection
             'parameters' => $block->parameters(),
             'translations' => $translations,
             'collection' => $readCollection($blockId),
-            'children' => array_map($readBlocks, $children),
+            'children' => \array_map($readBlocks, $children),
         ];
     }
 
@@ -185,7 +185,7 @@ $operations = [
             $zones[$zone->attribute('identifier')] = [
                 'link' => $zone->isLinked() ? [(int) $zone->attribute('linked_layout_id'), $zone->attribute('linked_zone_identifier')] : null,
                 'blocks' => $readBlocks(
-                    array_filter(
+                    \array_filter(
                         expLayoutsBlock::fetchByZone((int) $source->attribute('id'), (int) $source->attribute('status')),
                         static fn (expLayoutsBlock $block): bool => (int) $block->attribute('parent_id') === 0,
                     ),
@@ -200,7 +200,7 @@ $operations = [
             'shared' => $layout->isShared(),
             'language' => $layout->attribute('main_language_code'),
             'status' => $status,
-            'versions' => count(expLayoutsHistory::versions($layout)),
+            'versions' => \count(expLayoutsHistory::versions($layout)),
             'zones' => $zones,
         ];
     },
@@ -230,11 +230,11 @@ $operations = [
         return [
             'layout' => (int) $rule->attribute('layout_id'),
             'enabled' => (int) $rule->attribute('enabled') === 1,
-            'targets' => array_map(
+            'targets' => \array_map(
                 static fn (expLayoutsRuleTarget $target): array => [$target->attribute('target_type'), $target->attribute('target_value')],
                 $rule->targets(),
             ),
-            'conditions' => array_map(
+            'conditions' => \array_map(
                 static fn (expLayoutsRuleCondition $condition): array => [$condition->attribute('condition_type'), $condition->attribute('condition_value')],
                 $rule->conditions(),
             ),
@@ -250,10 +250,10 @@ $operations = [
 ];
 
 $results = [];
-foreach (json_decode((string) stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR) as [$name, $arguments]) {
+foreach (\json_decode((string) \stream_get_contents(\STDIN), true, 512, \JSON_THROW_ON_ERROR) as [$name, $arguments]) {
     $results[] = $operations[$name](...$arguments);
 }
 
-echo "\nRESULT" . json_encode($results, JSON_THROW_ON_ERROR);
+echo "\nRESULT" . \json_encode($results, \JSON_THROW_ON_ERROR);
 
 $script->shutdown();

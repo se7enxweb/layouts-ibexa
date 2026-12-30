@@ -68,6 +68,7 @@ final class ServicesTest extends TestCase
     public static function provideTheAddressDecidesCases(): iterable
     {
         yield 'SQLite' => [null, SqlRowStorage::class, SqlTransactionHandler::class];
+
         yield 'MongoDB' => ['mongodb://127.0.0.1:27017/never_asked', RowStorage::class, TransactionHandler::class];
     }
 
