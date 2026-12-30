@@ -11,6 +11,7 @@ use InvalidArgumentException;
 use Netgen\Layouts\Persistence\Exponential\RowStorageInterface;
 use Throwable;
 
+use function array_chunk;
 use function array_column;
 use function array_diff_key;
 use function array_intersect_key;
@@ -20,7 +21,10 @@ use function array_values;
 use function count;
 use function in_array;
 use function is_array;
+use function ksort;
 use function sprintf;
+
+use const SORT_STRING;
 
 /**
  * Rows of the tables of Exponential Layouts in the collections which have the same names in MongoDB.
@@ -36,6 +40,11 @@ use function sprintf;
 final class RowStorage implements RowStorageInterface
 {
     private const array OPERATORS = ['in', 'lt', 'prefix'];
+
+    /**
+     * IDs in one query. MongoDB refuses a query of more than 16 MB, which is about a million IDs.
+     */
+    private const int MAX_IDS = 10000;
 
     /**
      * Is only in a document between two writes of the same transaction, so nobody else ever sees it.
@@ -97,22 +106,29 @@ final class RowStorage implements RowStorageInterface
     {
         return $this->storage->readAtOnce(
             function () use ($layoutIds): array {
-                $blocks = $this->find('explayouts_block', ['layout_id' => ['in' => array_values($layoutIds)]], [], null, ['id', 'layout_id']);
-                $layoutsByBlock = array_column($blocks, 'layout_id', 'id');
-
                 $languages = [];
-                $translations = $this->find(
-                    'explayouts_block_parameter_translation',
-                    ['block_id' => ['in' => array_keys($layoutsByBlock)]],
-                    ['language_code' => 'ASC'],
-                    null,
-                    ['block_id', 'language_code'],
-                );
 
-                foreach ($translations as $translation) {
-                    $language = ['layout_id' => $layoutsByBlock[$translation['block_id']], 'language_code' => $translation['language_code']];
-                    $languages[$language['layout_id'] . ' ' . $language['language_code']] = $language;
+                foreach (array_chunk($layoutIds, self::MAX_IDS) as $someLayoutIds) {
+                    $blocks = $this->find('explayouts_block', ['layout_id' => ['in' => $someLayoutIds]], [], null, ['id', 'layout_id']);
+                    $layoutsByBlock = array_column($blocks, 'layout_id', 'id');
+
+                    foreach (array_chunk(array_keys($layoutsByBlock), self::MAX_IDS) as $blockIds) {
+                        $translations = $this->find(
+                            'explayouts_block_parameter_translation',
+                            ['block_id' => ['in' => $blockIds]],
+                            [],
+                            null,
+                            ['block_id', 'language_code'],
+                        );
+
+                        foreach ($translations as $translation) {
+                            $language = ['layout_id' => $layoutsByBlock[$translation['block_id']], 'language_code' => $translation['language_code']];
+                            $languages[$language['language_code'] . ' ' . $language['layout_id']] = $language;
+                        }
+                    }
                 }
+
+                ksort($languages, SORT_STRING);
 
                 return array_values($languages);
             },
@@ -126,14 +142,16 @@ final class RowStorage implements RowStorageInterface
                 $rules = $this->find('explayouts_rule', ['enabled' => 1], ['priority' => 'DESC', 'id' => 'DESC']);
 
                 $targetsByRule = [];
-                $targets = $this->find(
-                    'explayouts_rule_target',
-                    ['rule_id' => ['in' => array_column($rules, 'id')], 'target_type' => ['in' => array_values($targetTypes)]],
-                    ['id' => 'ASC'],
-                );
+                foreach (array_chunk(array_column($rules, 'id'), self::MAX_IDS) as $ruleIds) {
+                    $targets = $this->find(
+                        'explayouts_rule_target',
+                        ['rule_id' => ['in' => $ruleIds], 'target_type' => ['in' => array_values($targetTypes)]],
+                        ['id' => 'ASC'],
+                    );
 
-                foreach ($targets as $target) {
-                    $targetsByRule[$target['rule_id']][] = ['target_type' => $target['target_type'], 'target_value' => $target['target_value']];
+                    foreach ($targets as $target) {
+                        $targetsByRule[$target['rule_id']][] = ['target_type' => $target['target_type'], 'target_value' => $target['target_value']];
+                    }
                 }
 
                 $rows = [];
@@ -281,7 +299,8 @@ final class RowStorage implements RowStorageInterface
     {
         foreach ($conditions as $column => $condition) {
             if ($condition === null && !$this->definitions->allowsNull($table, $column)) {
-                // A document without the field has the default, so no row is without a value
+                // A document without the field has the default, so no row is without a value. The storage of the content
+                // kernel makes a condition of this which nothing meets, as MongoDB refuses an empty list.
                 return ['or' => []];
             }
 

@@ -73,9 +73,56 @@ final class RowStorageTest extends TestCase
             [['status' => 1, 'linked_layout_id' => null]],
             $this->database->rowStorage->find('explayouts_zone', [], [], null, ['status', 'linked_layout_id']),
         );
+    }
 
-        // The column is NOT NULL, and the document has its default
-        self::assertSame([], $this->database->rowStorage->find('explayouts_zone', ['status' => null]));
+    /**
+     * The column is NOT NULL in SQL, so no row is without a value, also if the document does not have the field.
+     */
+    public function testNullMatchesNothingWhereItIsNotAllowed(): void
+    {
+        $documents = [['id' => 1, 'layout_id' => 5], ['id' => 2, 'layout_id' => 6, 'status' => 2]];
+        $this->database->connection->insertMany('explayouts_zone', $documents);
+
+        foreach ([['status' => null], ['status' => null, 'layout_id' => 5], ['layout_id' => 5, 'status' => null]] as $conditions) {
+            self::assertSame([], $this->database->rowStorage->find('explayouts_zone', $conditions));
+            self::assertSame([], $this->database->rowStorage->find('explayouts_zone', $conditions, ['id' => 'ASC'], 1, ['id']));
+            self::assertSame(0, $this->database->rowStorage->findHighest('explayouts_zone', 'id', $conditions));
+
+            $this->database->rowStorage->update('explayouts_zone', $conditions, ['position' => 9]);
+            $this->database->rowStorage->delete('explayouts_zone', $conditions);
+            $this->database->rowStorage->transactional(
+                function () use ($conditions): void {
+                    $this->database->rowStorage->lock('explayouts_zone', $conditions, 'position');
+                    $this->database->rowStorage->update('explayouts_zone', $conditions, ['position' => 9]);
+                    $this->database->rowStorage->delete('explayouts_zone', $conditions);
+                },
+            );
+        }
+
+        self::assertSame($documents, $this->database->connection->find('explayouts_zone', [], ['sort' => ['id' => 1]]));
+    }
+
+    public function testMoreBlocksThanInOneQuery(): void
+    {
+        $blocks = [];
+        for ($id = 1; $id <= 10001; ++$id) {
+            $blocks[] = ['id' => $id, 'layout_id' => $id === 10001 ? 8 : 7];
+        }
+
+        $this->database->connection->insertMany('explayouts_block', $blocks);
+        $this->database->connection->insertMany(
+            'explayouts_block_parameter_translation',
+            [
+                ['id' => 1, 'block_id' => 1, 'name' => 'title', 'language_code' => 'nor-NO'],
+                ['id' => 2, 'block_id' => 2, 'name' => 'title', 'language_code' => 'nor-NO'],
+                ['id' => 3, 'block_id' => 10001, 'name' => 'title', 'language_code' => 'eng-GB'],
+            ],
+        );
+
+        self::assertSame(
+            [['layout_id' => 8, 'language_code' => 'eng-GB'], ['layout_id' => 7, 'language_code' => 'nor-NO']],
+            $this->database->rowStorage->findBlockLanguages([7, 8]),
+        );
     }
 
     public function testFieldsOfNewerVersionsAreKept(): void
