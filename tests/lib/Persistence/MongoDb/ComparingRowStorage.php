@@ -40,6 +40,8 @@ use const JSON_THROW_ON_ERROR;
  *
  * The tests of the core package run with it, see the environment variable EXPONENTIAL_ROW_STORAGE there. They change
  * the SQL database themselves too. Then MongoDB gets all of its rows again before the next operation.
+ *
+ * The tables which only the platform has are never asked for in MongoDB, so there is nothing to compare.
  */
 final class ComparingRowStorage implements RowStorageInterface
 {
@@ -75,13 +77,25 @@ final class ComparingRowStorage implements RowStorageInterface
 
     public function find(string $table, array $conditions = [], array $order = [], ?int $limit = null, array $columns = []): array
     {
-        return $this->compare(
+        if ($this->isPlatformTable($table)) {
+            return $this->sql->find($table, $conditions, $order, $limit, $columns);
+        }
+
+        $sqlRows = [];
+        $this->compare(
             sprintf('find in %s %s', $table, json_encode([$conditions, $order, $limit, $columns], JSON_THROW_ON_ERROR)),
-            // SQL takes an underscore in a prefix for any character, so the callers look at the values again
-            fn (): array => $this->filterPrefix($this->sql->find($table, $conditions, $order, $limit, $columns), $conditions),
+            // SQL takes an underscore in a prefix for any character, and the callers look at the values again. So more
+            // rows of SQL are no difference, but the caller gets them.
+            function () use (&$sqlRows, $table, $conditions, $order, $limit, $columns): array {
+                $sqlRows = $this->sql->find($table, $conditions, $order, $limit, $columns);
+
+                return $this->filterPrefix($sqlRows, $conditions);
+            },
             fn (): array => $this->mongoDb->rowStorage->find($table, $conditions, $order, $limit, $columns),
             count($order) > 0,
         );
+
+        return $sqlRows;
     }
 
     public function findDistinct(string $table, string $column): array
@@ -148,6 +162,12 @@ final class ComparingRowStorage implements RowStorageInterface
 
     public function insertWithoutId(string $table, array $row): void
     {
+        if ($this->isPlatformTable($table)) {
+            $this->sql->insertWithoutId($table, $row);
+
+            return;
+        }
+
         $this->synchronize();
 
         $this->sql->insertWithoutId($table, $row);
@@ -237,10 +257,19 @@ final class ComparingRowStorage implements RowStorageInterface
 
     private function write(string $operation, string $table, Closure $sql, Closure $mongoDb): void
     {
+        if ($this->isPlatformTable($table)) {
+            $sql();
+
+            return;
+        }
+
         $this->synchronize();
 
         try {
             $sql();
+        } catch (TableNotFoundException $e) {
+            // Every collection exists for MongoDB
+            throw $e;
         } catch (Throwable $t) {
             $this->assertRefused($operation, $t, $mongoDb);
 
@@ -249,6 +278,11 @@ final class ComparingRowStorage implements RowStorageInterface
 
         $mongoDb();
         $this->compareRows($operation, $table);
+    }
+
+    private function isPlatformTable(string $table): bool
+    {
+        return str_starts_with($table, 'ibexa_');
     }
 
     private function compareRows(string $operation, string $table): void

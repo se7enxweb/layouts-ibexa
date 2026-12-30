@@ -206,7 +206,7 @@ final class ExchangeTest extends TestCase
         $description = ['zones' => ['main' => [$this->describeTitle('First')]]] + $this->describeLayout('Published in turn');
         $created = $this->exponential->runForArray('createLayout', $description);
         $path = 'exchange/' . bin2hex(random_bytes(6));
-        $ruleId = $this->exponential->runForId('createRule', $created['id'], [['path', '/' . $path]], []);
+        $ruleId = $this->exponential->runForId('createRule', $created['id'], [['path', $path]], []);
 
         $this->startPlatform();
         $published = $this->createLayoutHandler()->loadLayout($created['id'], Status::Published);
@@ -238,12 +238,15 @@ final class ExchangeTest extends TestCase
         self::assertSame($again['id'], $this->exponential->runForId('resolve', $path, 'site'));
     }
 
+    /**
+     * Exponential stores and compares a path without the slash at its beginning, and the Platform has it with the slash.
+     */
     public function testMappings(): void
     {
         $created = $this->exponential->runForArray('createLayout', ['zones' => []] + $this->describeLayout('Mapped'));
         $path = 'exchange/' . bin2hex(random_bytes(6));
 
-        $ruleId = $this->exponential->runForId('createRule', $created['id'], [['path', '/' . $path]], [['siteaccess', '["site","other"]']]);
+        $ruleId = $this->exponential->runForId('createRule', $created['id'], [['path', $path]], [['siteaccess', '["site","other"]']]);
         $this->startPlatform();
         $handler = $this->createLayoutResolverHandler();
         $rule = $handler->loadRule($ruleId, Status::Published);
@@ -268,11 +271,15 @@ final class ExchangeTest extends TestCase
         $publishedRule = $handler->publishRule($handler->loadRule($draft->id, Status::Draft));
         self::assertGreaterThan($ruleId, $publishedRule->id);
         self::assertSame(
-            ['layout' => $created['id'], 'enabled' => true, 'targets' => [['path', '/' . $path]], 'conditions' => [['siteaccess', '["site"]']]],
+            ['layout' => $created['id'], 'enabled' => true, 'targets' => [['path', $path]], 'conditions' => [['siteaccess', '["site"]']]],
             $this->exponential->runForArray('readRule', $publishedRule->id),
         );
         self::assertSame($created['id'], $this->exponential->runForId('resolve', $path, 'site'));
-        self::assertSame(0, $this->exponential->runForId('resolve', $path, 'other'));
+
+        // Another siteaccess gets what a page without a mapping gets, which is the default layout of Exponential
+        $default = $this->exponential->runForId('resolve', 'exchange/' . bin2hex(random_bytes(6)), 'other');
+        self::assertNotSame($created['id'], $default);
+        self::assertSame($default, $this->exponential->runForId('resolve', $path, 'other'));
     }
 
     /**
