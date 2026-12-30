@@ -1,0 +1,8 @@
+# What needs a content kernel with MongoDB. The workflow for MongoDB analyses it.
+parameters:
+    level: 8
+
+    paths:
+        - lib/Persistence/MongoDb
+        - tests/lib/Persistence/Exchange
+        - tests/lib/Persistence/MongoDb

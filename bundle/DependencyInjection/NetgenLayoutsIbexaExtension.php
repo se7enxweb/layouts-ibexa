@@ -18,7 +18,9 @@ use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 use Symfony\Component\Yaml\Yaml;
 
 use function array_key_exists;
+use function class_exists;
 use function file_get_contents;
+use function interface_exists;
 use function mb_substr;
 
 final class NetgenLayoutsIbexaExtension extends Extension implements PrependExtensionInterface
@@ -53,6 +55,11 @@ final class NetgenLayoutsIbexaExtension extends Extension implements PrependExte
 
         if (array_key_exists('NetgenTagsBundle', $activatedBundles)) {
             $loader->load('netgen_tags/services.yaml');
+        }
+
+        // Older versions of the content kernel and of the core package do not have what is needed for MongoDB
+        if (class_exists('Ibexa\Core\Persistence\Legacy\MongoDb\Storage') && interface_exists('Netgen\Layouts\Persistence\Exponential\RowStorageInterface')) {
+            $loader->load('mongodb/services.yaml');
         }
 
         if (array_key_exists('NetgenLayoutsDebugBundle', $activatedBundles)) {
