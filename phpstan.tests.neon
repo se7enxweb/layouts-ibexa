@@ -6,4 +6,6 @@ parameters:
 
     # Analysed with phpstan.mongodb.neon
     excludePaths:
+        - tests/_fixtures/exchange
+        - tests/lib/Persistence/Exchange
         - tests/lib/Persistence/MongoDb

@@ -11,6 +11,11 @@ concurrency:
   group: mongodb-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Until these are released
+  CORE_VERSION: dev-services-on-mongodb as 6.0.x-dev
+  LAYOUTS_CORE_VERSION: dev-mongodb-row-storage as 2.0.x-dev
+
 jobs:
   tests:
     name: MongoDB ${{ matrix.mongodb }}
@@ -25,28 +30,12 @@ jobs:
 
     env:
       MONGODB_URL: mongodb://127.0.0.1:27017/testdb
-      # Until these are released
-      CORE_VERSION: dev-services-on-mongodb as 6.0.x-dev
-      LAYOUTS_CORE_VERSION: dev-mongodb-row-storage as 2.0.x-dev
 
     steps:
       - uses: actions/checkout@v6
 
       - name: Start a replica set with one member
-        run: |
-          shell='$(command -v mongosh || command -v mongo) --quiet --eval'
-          docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
-          for try in $(seq 1 60); do
-              docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
-              sleep 1
-          done
-          docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
-          for try in $(seq 1 60); do
-              [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
-              sleep 1
-          done
-          echo "::error::The replica set has no primary"
-          exit 1
+        run: bash .github/scripts/start-mongodb.sh ${{ matrix.mongodb }}
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -84,3 +73,103 @@ jobs:
         env:
           EXPONENTIAL_ROW_STORAGE: Netgen\Layouts\Ibexa\Tests\Persistence\MongoDb\ComparingRowStorage
         run: vendor/bin/phpunit --fail-on-skipped vendor/se7enxweb/layouts-core/tests/lib/Persistence/Exponential
+
+      - name: Compare SQL and MongoDB with the tests of the editor
+        if: ${{ !cancelled() }}
+        env:
+          EXPONENTIAL_ROW_STORAGE: Netgen\Layouts\Ibexa\Tests\Persistence\MongoDb\ComparingRowStorage
+        run: vendor/bin/phpunit --fail-on-skipped vendor/se7enxweb/layouts-core/tests/lib/Core/Service/Exponential
+
+  exchange:
+    name: One MongoDB ${{ matrix.mongodb }} with Exponential Layouts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+
+    strategy:
+      fail-fast: false
+      matrix:
+        mongodb: ['5.0', '8.0']
+
+    env:
+      EXPONENTIAL_DIR: ${{ github.workspace }}/exponential
+      EXPONENTIAL_MONGODB_URL: mongodb://127.0.0.1:27017/exponential
+      EXP_TELEMETRY_CHANNEL_INTERNAL: '1'
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/checkout@v6
+        with:
+          repository: se7enxweb/exponential
+          ref: main
+          path: exponential
+
+      - uses: actions/checkout@v6
+        with:
+          repository: se7enxweb/explayouts
+          # Until it is merged
+          ref: mongodb-site-database
+          path: exponential/extension/explayouts
+
+      - name: Start a replica set with one member
+        run: bash .github/scripts/start-mongodb.sh ${{ matrix.mongodb }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: curl, dom, gd, intl, mbstring, mongodb, pdo_sqlite, sqlite3, xsl, zip
+          coverage: none
+
+      - run: composer global config --no-plugins allow-plugins.symfony/flex true
+      - run: composer global require --no-scripts symfony/flex
+      - run: composer config extra.symfony.require ~8.2.0
+
+      - run: composer config repositories.core vcs https://github.com/se7enxweb/core
+      - run: composer config repositories.layouts-core vcs https://github.com/se7enxweb/layouts-core
+      - run: >-
+          composer require --no-update
+          "se7enxweb/exponential-platform-dxp-core:${CORE_VERSION}"
+          "se7enxweb/layouts-core:${LAYOUTS_CORE_VERSION}"
+        env:
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: '--prefer-dist'
+          ignore-cache: 'yes'
+        env:
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+
+      - name: Install the packages of Exponential
+        working-directory: exponential
+        run: |
+          composer require --no-update --no-interaction "mongodb/mongodb:^1.21 || ^2.0"
+          for try in 1 2 3; do
+              composer update --with-all-dependencies --prefer-dist --no-progress --no-interaction --ignore-platform-req=php && exit 0
+              sleep $((try * 15))
+          done
+          exit 1
+        env:
+          COMPOSER_ROOT_VERSION: dev-main
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
+
+      - name: Install Exponential on MongoDB, with Exponential Layouts
+        working-directory: exponential
+        env:
+          EXP_INSTALL_DB_PASSWORD: ''
+        run: |
+          php bin/php/ezpgenerateautoloads.php -s -e
+          mkdir -p settings/override
+          printf '%s\n' '<?php /* #?ini charset="utf-8"?' '[ManualSettings]' 'BuildOnInstall=disabled' '*/ ?>' > settings/override/exphelp.ini.append.php
+          php -d memory_limit=1G bin/php/install.php --db=mongodb --db-host=127.0.0.1 --db-port=27017 \
+              --db-name=exponential --db-user='' --apply --password="$(openssl rand -hex 12)" --no-crontab
+          sed -i 's#\*/ *?>#\n[ExtensionSettings]\nActiveExtensions[]=explayouts\n*/ ?>#' settings/override/site.ini.append.php
+          grep -c '^ActiveExtensions\[\]=explayouts$' settings/override/site.ini.append.php
+          php bin/php/ezcache.php --clear-tag=ini
+
+      - name: Each reads what the other writes
+        run: php -d memory_limit=1G vendor/bin/phpunit --fail-on-skipped tests/lib/Persistence/Exchange
+
+      - name: Show the errors of Exponential
+        if: failure()
+        run: tail -n 200 exponential/var/log/error.log exponential/var/*/log/error.log || true

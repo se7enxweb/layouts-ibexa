@@ -47,22 +47,31 @@ final class MongoDbDatabase
     public static function open(string $program = 'tests'): self
     {
         $url = self::getUrl() ?? throw new RuntimeException('The environment variable MONGODB_URL names no server');
-
-        $connection = new Connection(ConnectionSettings::fromUrl($url . (str_contains($url, '?') ? '&' : '?') . 'appName=' . $program));
-        $definitions = new CollectionDefinitions(new Collections()->getCollections());
-        $idGenerator = new IdGenerator($connection, 1);
-        $storage = new Storage($connection, $definitions, $idGenerator, new ExponentialNames());
+        $database = self::connect($url . (str_contains($url, '?') ? '&' : '?') . 'appName=' . $program);
 
         if (!self::$isInstalled) {
-            $connection->runOutsideTransaction(['dropDatabase' => 1]);
+            $database->connection->runOutsideTransaction(['dropDatabase' => 1]);
 
-            $messages = new SchemaInstaller($connection, $definitions)->install();
+            $messages = new SchemaInstaller($database->connection, $database->definitions)->install();
             if (count($messages) > 0) {
                 throw new RuntimeException(implode("\n", $messages));
             }
 
             self::$isInstalled = true;
         }
+
+        return $database;
+    }
+
+    /**
+     * Changes nothing in the database.
+     */
+    public static function connect(string $url): self
+    {
+        $connection = new Connection(ConnectionSettings::fromUrl($url));
+        $definitions = new CollectionDefinitions(new Collections()->getCollections());
+        $idGenerator = new IdGenerator($connection, 1);
+        $storage = new Storage($connection, $definitions, $idGenerator, new ExponentialNames());
 
         return new self($connection, $definitions, $idGenerator, new RowStorage($storage, $definitions), $storage);
     }
