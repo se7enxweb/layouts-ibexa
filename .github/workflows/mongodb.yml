@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Until these are released
+  # Until these are released. Packagist has the branches, so Composer does not ask GitHub for each of them
   CORE_VERSION: 6.x-dev as 6.0.x-dev
   DOCTRINE_SCHEMA_VERSION: ^6.0.0.3
   LAYOUTS_CORE_VERSION: dev-master as 2.0.x-dev
@@ -48,8 +48,6 @@ jobs:
       - run: composer global require --no-scripts symfony/flex
       - run: composer config extra.symfony.require ~8.2.0
 
-      - run: composer config repositories.core vcs https://github.com/se7enxweb/core
-      - run: composer config repositories.layouts-core vcs https://github.com/se7enxweb/layouts-core
       - run: >-
           composer require --no-update
           "se7enxweb/exponential-platform-dxp-core:${CORE_VERSION}"
@@ -127,8 +125,6 @@ jobs:
       - run: composer global require --no-scripts symfony/flex
       - run: composer config extra.symfony.require ~8.2.0
 
-      - run: composer config repositories.core vcs https://github.com/se7enxweb/core
-      - run: composer config repositories.layouts-core vcs https://github.com/se7enxweb/layouts-core
       - run: >-
           composer require --no-update
           "se7enxweb/exponential-platform-dxp-core:${CORE_VERSION}"
