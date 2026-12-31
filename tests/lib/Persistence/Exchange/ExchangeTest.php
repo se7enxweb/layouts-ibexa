@@ -239,6 +239,40 @@ final class ExchangeTest extends TestCase
     }
 
     /**
+     * The form of Exponential knows only the content of a component. The type of the content, which the Platform keeps
+     * in a hidden parameter, has to stay when Exponential saves the block.
+     */
+    public function testEachEditsTheComponentOfTheOther(): void
+    {
+        $draft = $this->createLayout('Component edited in turn', false);
+        $block = $this->createBlock($draft, 'ibexa_component_hero', 'hero_style_2', 'Hero', ['content' => 1, 'content_type_identifier' => 'ng_component_hero']);
+
+        $edited = $this->exponential->runForArray('editBlock', $block->id, 'hero_style_3', ['content' => '4']);
+        self::assertSame(['parameters' => ['content']], $edited);
+        self::assertSame($draft->id, $this->exponential->runForId('publishLayout', $draft->id));
+
+        $this->startPlatform();
+        $published = $this->createLayoutHandler()->loadLayout($draft->id, Status::Published);
+        $block = $this->findBlock($published, 'Hero');
+        self::assertSame(['ibexa_component_hero', 'hero_style_3'], [$block->definitionIdentifier, $block->viewType]);
+        self::assertSame(4, $block->parameters['en_GB']['content']);
+        self::assertSame('ng_component_hero', $block->parameters['en_GB']['content_type_identifier']);
+
+        $draft = $this->createLayoutHandler()->createLayoutStatus($published, Status::Draft);
+        $this->createBlockHandler()->updateBlockTranslation(
+            $this->findBlock($draft, 'Hero'),
+            'en_GB',
+            BlockTranslationUpdateStruct::fromArray(['parameters' => ['content' => 1, 'content_type_identifier' => 'ng_component_hero']]),
+        );
+        $this->publish($draft);
+
+        $hero = $this->exponential->runForArray('readLayout', $published->id)['zones']['main']['blocks'][0];
+        self::assertSame(['exp_component_hero', 'hero_style_3'], [$hero['definition'], $hero['view_type']]);
+        self::assertSame('1', (string) $hero['parameters']['content']);
+        self::assertSame('ng_component_hero', $hero['parameters']['content_type_identifier']);
+    }
+
+    /**
      * Exponential stores and compares a path without the slash at its beginning, and the Platform has it with the slash.
      */
     public function testMappings(): void

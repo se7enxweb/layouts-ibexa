@@ -175,6 +175,36 @@ $operations = [
         return ['id' => $layoutId, 'blocks' => $blockIds];
     },
 
+    // Saves the block as the form of the administration does: only the parameters which the handler of the block has
+    'editBlock' => static function (int $blockId, string $viewType, array $values): array {
+        $block = expLayoutsBlock::fetch($blockId);
+        if (!$block instanceof expLayoutsBlock) {
+            throw new RuntimeException("Exponential finds no block {$blockId}");
+        }
+
+        $definition = $block->attribute('definition_identifier');
+        if (!\in_array($viewType, expLayoutsBlockHandlerFactory::getBlockInfo($definition)['view_types'], true)) {
+            throw new RuntimeException("The block {$definition} has no view type {$viewType}");
+        }
+
+        $block->setAttribute('view_type', $viewType);
+        $block->store();
+
+        $names = \array_keys(expLayoutsBlockHandlerFactory::get($definition)->getParameters());
+        foreach ($names as $name) {
+            expLayoutsBlockParameter::set($blockId, $name, $values[$name] ?? '');
+        }
+
+        return ['parameters' => $names];
+    },
+
+    'publishLayout' => static function (int $id) use ($fetchLayout): int {
+        $layout = $fetchLayout($id);
+        $layout->publish();
+
+        return (int) $layout->attribute('id');
+    },
+
     'readLayout' => static function (int $id) use ($fetchLayout, $readBlocks): array {
         $layout = $fetchLayout($id);
         $status = (int) $layout->attribute('status');
