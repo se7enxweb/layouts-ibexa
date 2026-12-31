@@ -243,8 +243,9 @@ final class LayoutUsageLoader
             ->setParameter('status', Status::Published->value, Types::INTEGER)
             ->setParameter('content_value_type', 'ibexa_content', Types::STRING)
             ->setParameter('location_value_type', 'ibexa_location', Types::STRING)
-            ->setParameter('content_id', $contentId, Types::INTEGER)
-            ->setParameter('location_id', $locationId, Types::INTEGER);
+            // The column has texts: SQL Server and Oracle would turn each of them into a number
+            ->setParameter('content_id', $contentId, Types::STRING)
+            ->setParameter('location_id', $locationId, Types::STRING);
 
         return array_column($query->fetchAllAssociative(), 'uuid');
     }
