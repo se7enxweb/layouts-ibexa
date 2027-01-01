@@ -95,3 +95,90 @@ jobs:
           ignore-cache: 'yes'
 
       - run: composer test
+
+  # The queries of this package for the tables of the layouts
+  sqlserver-oracle:
+    name: Queries on ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'SQL Server 2022', db: 'sqlserver', extensions: 'sqlsrv' }
+          - { name: 'Oracle 23', db: 'oracle', extensions: 'oci8' }
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Start SQL Server
+        run: docker run -d --name db -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Testdb-2022 mcr.microsoft.com/mssql/server:2022-latest
+        if: ${{ matrix.db == 'sqlserver' }}
+
+      - name: Start Oracle
+        run: docker run -d --name db -p 1521:1521 -e ORACLE_PASSWORD=oracle -e APP_USER=testdb -e APP_USER_PASSWORD=testdb gvenzl/oracle-free:23-slim-faststart
+        if: ${{ matrix.db == 'oracle' }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: ${{ matrix.extensions }}
+          coverage: none
+
+      # setup-php switches the security check of Composer off
+      - run: echo "COMPOSER_NO_AUDIT=0" >> $GITHUB_ENV
+
+      - name: Install the ODBC driver of Microsoft
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/packages-microsoft-prod.deb" https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+          sudo dpkg -i --force-confnew "$RUNNER_TEMP/packages-microsoft-prod.deb"
+          sudo apt-get update
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+        if: ${{ matrix.db == 'sqlserver' }}
+
+      - run: php --ri ${{ matrix.extensions }}
+
+      # Install Flex as a global dependency to enable usage of extra.symfony.require
+      # while keeping Flex recipes from applying
+      - run: composer global config --no-plugins allow-plugins.symfony/flex true
+      - run: composer global require --no-scripts symfony/flex
+
+      - run: composer config extra.symfony.require ~8.2.0
+      # Both databases need the version of se7enxweb/layouts-core after 2.0.2, for the IDs of new rows and the test data
+      - run: composer require --no-update "se7enxweb/layouts-core:dev-master as 2.0.2" "se7enxweb/doctrine-schema:^6.0.0.6"
+
+      - uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: highest
+          composer-options: '--prefer-dist'
+          ignore-cache: 'yes'
+
+      # Readers do not wait for writers, as on the other databases
+      - name: Wait for SQL Server and create the database
+        run: |
+          sqlcmd="docker exec db /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P Testdb-2022"
+          timeout 300 sh -c "until $sqlcmd -Q 'SELECT 1'; do sleep 5; done"
+          $sqlcmd -Q "ALTER DATABASE model SET READ_COMMITTED_SNAPSHOT ON; CREATE DATABASE testdb"
+          echo "DATABASE=sqlsrv://sa:Testdb-2022@127.0.0.1:1433/testdb?driverOptions[TrustServerCertificate]=1" >> $GITHUB_ENV
+        if: ${{ matrix.db == 'sqlserver' }}
+
+      - name: Wait for Oracle
+        run: |
+          timeout 300 sh -c "until docker exec db healthcheck.sh; do sleep 5; done"
+          echo "DATABASE=oci8://testdb:testdb@127.0.0.1:1521/FREEPDB1" >> $GITHUB_ENV
+        if: ${{ matrix.db == 'oracle' }}
+
+      - run: >-
+          vendor/bin/phpunit -c phpunit.xml --stop-on-error --stop-on-failure --log-junit junit.xml
+          tests/lib/Persistence/PlatformLayoutsTest.php tests/lib/Layout/Resolver/TargetHandler
+
+      - name: Enough tests have run
+        run: |
+          php -r '
+            $cases = simplexml_load_file("junit.xml")->xpath("//testcase[not(skipped)]");
+            $isSearch = static fn (SimpleXMLElement $case): bool => str_ends_with((string) $case["class"], "PlatformLayoutsTest");
+            $searches = count(array_filter($cases, $isSearch));
+            echo count($cases), " tests have run, ", $searches, " of them for the searches.", PHP_EOL;
+            exit(count($cases) >= (int) $argv[1] && $searches === 4 ? 0 : 1);
+          ' 10

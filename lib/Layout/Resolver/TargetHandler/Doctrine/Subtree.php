@@ -15,6 +15,7 @@ final class Subtree implements TargetHandlerInterface
         $query->andWhere(
             $query->expr()->in('rt.value', [':target_value']),
         )
-        ->setParameter('target_value', $value, ArrayParameterType::INTEGER);
+        // The column has texts: SQL Server and Oracle would turn each of them into a number
+        ->setParameter('target_value', $value, ArrayParameterType::STRING);
     }
 }

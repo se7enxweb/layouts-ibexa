@@ -15,6 +15,7 @@ final class Location implements TargetHandlerInterface
         $query->andWhere(
             $query->expr()->eq('rt.value', ':target_value'),
         )
-        ->setParameter('target_value', $value, Types::INTEGER);
+        // The column has texts: SQL Server and Oracle would turn each of them into a number
+        ->setParameter('target_value', $value, Types::STRING);
     }
 }

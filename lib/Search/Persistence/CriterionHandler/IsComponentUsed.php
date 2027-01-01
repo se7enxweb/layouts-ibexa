@@ -16,6 +16,7 @@ use Netgen\Layouts\Ibexa\Persistence\LayoutUsageLoader;
 use Netgen\Layouts\Ibexa\Search\Contracts\Criterion;
 use Netgen\Layouts\Persistence\Values\Status;
 
+use function array_chunk;
 use function array_column;
 use function array_map;
 use function array_unique;
@@ -25,6 +26,11 @@ use function strval;
 
 final class IsComponentUsed extends CriterionHandler
 {
+    /**
+     * Oracle allows 1000 values in a list.
+     */
+    private const int MAX_LIST_LENGTH = 1000;
+
     public function __construct(
         Connection $connection,
         JoinedTablesTracker $joinedTablesTracker,
@@ -104,8 +110,15 @@ final class IsComponentUsed extends CriterionHandler
             return $isUsed ? '1 = 0' : '1 = 1';
         }
 
-        return $isUsed ?
-            $queryBuilder->expr()->in('c.id', array_map(strval(...), $contentIds)) :
-            $queryBuilder->expr()->notIn('c.id', array_map(strval(...), $contentIds));
+        $expressions = array_map(
+            static fn (array $ids): string => $isUsed ?
+                $queryBuilder->expr()->in('c.id', array_map(strval(...), $ids)) :
+                $queryBuilder->expr()->notIn('c.id', array_map(strval(...), $ids)),
+            array_chunk($contentIds, self::MAX_LIST_LENGTH),
+        );
+
+        return (string) ($isUsed ?
+            $queryBuilder->expr()->or(...$expressions) :
+            $queryBuilder->expr()->and(...$expressions));
     }
 }
