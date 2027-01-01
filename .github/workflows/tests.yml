@@ -145,8 +145,8 @@ jobs:
       - run: composer global require --no-scripts symfony/flex
 
       - run: composer config extra.symfony.require ~8.2.0
-      # The test data for both databases
-      - run: composer require --no-update "se7enxweb/layouts-core:dev-storage-tests as 2.0.2" "se7enxweb/doctrine-schema:^6.0.0.6"
+      # Both databases need the version of se7enxweb/layouts-core after 2.0.2, for the IDs of new rows and the test data
+      - run: composer require --no-update "se7enxweb/layouts-core:dev-master as 2.0.2" "se7enxweb/doctrine-schema:^6.0.0.6"
 
       - uses: ramsey/composer-install@v3
         with:
