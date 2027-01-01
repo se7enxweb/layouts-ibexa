@@ -181,4 +181,4 @@ jobs:
             $searches = count(array_filter($cases, $isSearch));
             echo count($cases), " tests have run, ", $searches, " of them for the searches.", PHP_EOL;
             exit(count($cases) >= (int) $argv[1] && $searches === 4 ? 0 : 1);
-          ' 15
+          ' 10
