@@ -32,6 +32,7 @@ use function preg_match_all;
 use function range;
 use function sort;
 use function sprintf;
+use function strval;
 
 /**
  * The searches in the tables of the platform alone, on every database.
@@ -169,7 +170,7 @@ final class PlatformLayoutsTest extends TestCase
     {
         $columnNames = [];
         foreach (['nglayouts_block', 'nglayouts_block_translation'] as $tableName) {
-            $columnNames[$tableName] = array_keys((array) $this->databaseConnection->fetchAssociative('SELECT * FROM ' . $tableName));
+            $columnNames[$tableName] = array_map(strval(...), array_keys((array) $this->databaseConnection->fetchAssociative('SELECT * FROM ' . $tableName)));
         }
 
         $this->databaseConnection->beginTransaction();
