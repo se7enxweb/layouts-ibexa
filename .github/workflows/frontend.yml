@@ -27,6 +27,9 @@ jobs:
           php-version: '8.4'
           coverage: none
 
+      # setup-php switches the security check of Composer off
+      - run: echo COMPOSER_NO_AUDIT=0 >> "$GITHUB_ENV"
+
       # Install Flex as a global dependency to enable usage of extra.symfony.require
       # while keeping Flex recipes from applying
       - run: composer global config --no-plugins allow-plugins.symfony/flex true
