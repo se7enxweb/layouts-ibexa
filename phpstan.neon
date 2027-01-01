@@ -4,6 +4,11 @@ includes:
     - vendor/phpstan/phpstan-symfony/rules.neon
 
 parameters:
+    stubFiles:
+        # The Symfony extension of PHPStan adds this file only if symfony/security-core is installed as a package of
+        # its own. Here the class comes with se7enxweb/synergy, which replaces that package.
+        - vendor/phpstan/phpstan-symfony/stubs/Symfony/Component/Security/Core/Authorization/Voter/Voter.stub
+
     ignoreErrors:
         # Doctrine DBAL
         - '#Cannot call method fetchAllAssociative\(\) on Doctrine\\DBAL\\ForwardCompatibility\\Result\|int#'
